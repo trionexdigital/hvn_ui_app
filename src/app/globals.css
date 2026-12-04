@@ -1,0 +1,119 @@
+@tailwind base;
+@tailwind components;
+@tailwind utilities;
+
+@layer base {
+  :root {
+    --radius: 0.625rem;
+    --background: 225 29% 97%;
+    --foreground: 225 31% 15%;
+
+    --card: 0 0% 100%;
+    --card-foreground: 225 31% 15%;
+
+    --popover: var(--card);
+    --popover-foreground: var(--card-foreground);
+
+    --primary: 237 48% 47%;
+    --primary-foreground: 0 0% 100%;
+
+    --secondary: 226 27% 93%;
+    --secondary-foreground: 226 28% 23%;
+
+    --muted: 225 27% 94%;
+    --muted-foreground: 222 14% 41%;
+
+    --accent: 236 65% 94%;
+    --accent-foreground: 237 49% 37%;
+
+    --destructive: 0 67% 44%;
+    --destructive-foreground: 0 0% 100%;
+
+    --border: 225 23% 89%;
+    --input: 225 18% 82%;
+    --ring: var(--primary);
+    
+    --chart-1: 12 76% 61%;
+    --chart-2: 173 58% 39%;
+    --chart-3: 197 37% 24%;
+    --chart-4: 43 74% 66%;
+    --chart-5: 27 87% 67%;
+
+    /* Sidebar colors */
+    --sidebar-background: var(--card);
+    --sidebar-foreground: var(--foreground);
+    --sidebar-primary: var(--primary);
+    --sidebar-primary-foreground: var(--primary-foreground);
+    --sidebar-accent: var(--accent);
+    --sidebar-accent-foreground: var(--accent-foreground);
+    --sidebar-border: var(--border);
+    --sidebar-ring: var(--ring);
+  }
+
+  .dark {
+    --background: 226 25% 11%;
+    --foreground: 224 28% 94%;
+
+    --card: 225 23% 15%;
+    --card-foreground: var(--foreground);
+
+    --primary: 236 75% 77%;
+    --primary-foreground: 236 32% 15%;
+
+    --secondary: 225 19% 23%;
+    --secondary-foreground: var(--foreground);
+
+    --muted: 225 19% 21%;
+    --muted-foreground: 224 17% 70%;
+
+    --accent: 236 28% 26%;
+    --accent-foreground: 235 83% 88%;
+
+    --destructive: 0 78% 70%;
+    --destructive-foreground: 0 49% 13%;
+
+    --border: 225 17% 25%;
+    --input: 225 16% 34%;
+    
+    --chart-1: 220 70% 50%;
+    --chart-2: 160 60% 45%;
+    --chart-3: 30 80% 55%;
+    --chart-4: 280 65% 60%;
+    --chart-5: 340 75% 55%;
+
+  }
+}
+
+@layer base {
+  * {
+    @apply border-border;
+  }
+  body {
+    @apply bg-background text-sm text-foreground;
+  }
+
+  /* Custom scrollbars */
+  ::-webkit-scrollbar {
+    width: 6px;
+    height: 6px;
+  }
+
+  ::-webkit-scrollbar-track {
+    background: transparent;
+  }
+
+  ::-webkit-scrollbar-thumb {
+    background: hsl(var(--muted-foreground) / 0.3);
+    border-radius: 9999px;
+  }
+
+  ::-webkit-scrollbar-thumb:hover {
+    background: hsl(var(--muted-foreground) / 0.5);
+  }
+
+  /* Firefox */
+  * {
+    scrollbar-width: thin;
+    scrollbar-color: hsl(var(--muted-foreground) / 0.3) transparent;
+  }
+}
