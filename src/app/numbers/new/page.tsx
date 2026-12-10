@@ -20,9 +20,11 @@ import { CalendarIcon } from 'lucide-react';
 import { Calendar } from '@/components/ui/calendar';
 import { cn } from '@/lib/utils';
 import { format } from 'date-fns';
-import { useState } from 'react';
+import { Suspense, useEffect, useState } from 'react';
+import { usePathname, useSearchParams } from 'next/navigation';
 import { useNavigation } from '@/context/navigation-context';
 import { AddNumbersReviewModal } from '@/components/add-numbers-review-modal';
+import { Spinner } from '@/components/ui/spinner';
 
 
 const formSchema = z.object({
@@ -89,6 +91,18 @@ const formSchema = z.object({
 });
 
 export default function NewNumberPage() {
+  return (
+    <Suspense fallback={<Spinner />}>
+      <NewNumberForm />
+    </Suspense>
+  );
+}
+
+function NewNumberForm() {
+  const pathname = usePathname();
+  const searchParams = useSearchParams();
+  const requestedMobile = searchParams.get('mobile') ?? '';
+  const prefilledMobile = pathname === '/numbers/new' && /^\d{10}$/.test(requestedMobile) ? requestedMobile : '';
   const { navigate, back } = useNavigation();
   const { employees } = useApp();
   const [isPurchaseDatePickerOpen, setIsPurchaseDatePickerOpen] = useState(false);
@@ -102,7 +116,7 @@ export default function NewNumberPage() {
   const form = useForm<z.infer<typeof formSchema>>({
     resolver: zodResolver(formSchema),
     defaultValues: {
-      mobile: '',
+      mobile: prefilledMobile,
       numberType: 'Prepaid',
       purchaseFrom: '',
       purchasePrice: 0,
@@ -120,6 +134,11 @@ export default function NewNumberPage() {
       assignedTo: '',
     },
   });
+
+  const { resetField } = form;
+  useEffect(() => {
+    if (prefilledMobile) resetField('mobile', { defaultValue: prefilledMobile });
+  }, [prefilledMobile, resetField]);
 
   function onReview(values: z.infer<typeof formSchema>) {
     setFormData(values as NewNumberData);

@@ -10,6 +10,8 @@ import { Button } from './ui/button';
 import { Input } from './ui/input';
 import { Badge } from './ui/badge';
 import { useIndiaDay } from '@/hooks/use-india-day';
+import { ApiError } from '@/lib/api';
+import { doc, getDoc, recordsClient } from '@/lib/hvn-records';
 
 type Confirmation = { action: 'pay' | 'undo'; billNumber?: number; operationId: string; expectedRevision: number; reason: string };
 
@@ -17,19 +19,41 @@ export function PostpaidBillingPanel({ sale: initial }: { sale: SaleRecord }) {
   const { sales } = useApp();
   const { user, role, profile } = useAuth();
   const today = useIndiaDay();
-  const sale = sales.find(record => record.id === initial.id);
+  const liveSale = sales.find(record => record.id === initial.id);
+  const [refreshedSale, setRefreshedSale] = useState<SaleRecord>();
   const [confirmation, setConfirmation] = useState<Confirmation | null>(null);
   const [saving, setSaving] = useState(false);
+  const [needsRefresh, setNeedsRefresh] = useState(false);
+  const [refreshing, setRefreshing] = useState(false);
   const [error, setError] = useState('');
   const [notice, setNotice] = useState('');
-  if (!sale?.postpaidBilling) return <p>This sale is unavailable or has no bill tracking.</p>;
-  const billing = sale.postpaidBilling;
+  if (!liveSale?.postpaidBilling) return <p>This sale is unavailable or has no bill tracking.</p>;
+  const sale = refreshedSale?.id === liveSale.id && refreshedSale.postpaidBilling &&
+    refreshedSale.postpaidBilling.revision > liveSale.postpaidBilling.revision ? refreshedSale : liveSale;
+  const billing = sale.postpaidBilling!;
   const { paidCount, nextBill, completed } = billingProgress(billing);
   const canPay = role === 'admin' || profile?.displayName === sale.originalNumberData.assignedTo;
   const begin = (action: 'pay' | 'undo') => {
     setError(''); setNotice('');
     setConfirmation({ action, billNumber: action === 'pay' ? nextBill?.number : undefined,
       operationId: crypto.randomUUID(), expectedRevision: billing.revision, reason: '' });
+  };
+  const refreshSale = async () => {
+    setNeedsRefresh(true);
+    setRefreshing(true);
+    try {
+      const record = await getDoc(doc(recordsClient, 'sales', sale.id));
+      if (!record.exists() || !record.data()?.postpaidBilling) {
+        setError('This sale is unavailable or has no bill tracking.');
+        return;
+      }
+      setRefreshedSale({ ...record.data(), id: record.id } as SaleRecord);
+      setNeedsRefresh(false);
+    } catch {
+      setError('Could not load the latest billing details. Try refreshing again.');
+    } finally {
+      setRefreshing(false);
+    }
   };
   const submit = async () => {
     if (!confirmation || !user || saving) return;
@@ -39,7 +63,16 @@ export function PostpaidBillingPanel({ sale: initial }: { sale: SaleRecord }) {
       await authenticatedServerRequest(user, path, { operationId: confirmation.operationId, expectedRevision: confirmation.expectedRevision,
         ...(confirmation.action === 'undo' ? { reason: confirmation.reason.trim() } : {}) });
       setConfirmation(null); setNotice(confirmation.action === 'pay' ? 'Bill payment saved.' : 'Payment reversed; tracking restored.');
-    } catch (failure) { setError(failure instanceof Error ? failure.message : 'Could not update payment. Retry this confirmation.'); }
+      await refreshSale();
+    } catch (failure) {
+      if (failure instanceof ApiError && failure.status === 409) {
+        setConfirmation(null);
+        setError('Billing changed. Review the latest details before confirming again.');
+        await refreshSale();
+      } else {
+        setError(failure instanceof Error ? failure.message : 'Could not update payment. Retry this confirmation.');
+      }
+    }
     finally { setSaving(false); }
   };
   return <div className="space-y-4">
@@ -49,10 +82,12 @@ export function PostpaidBillingPanel({ sale: initial }: { sale: SaleRecord }) {
       <p className="font-medium">Bill {bill.number}/2 · {billingDay(bill.dueDate).split('-').reverse().join('/')} (IST)</p>
       <p>{bill.paidAt ? `Paid on ${billingDay(bill.paidAt)} by ${bill.paidByName}` : billingDay(bill.dueDate) < today ? 'Overdue – unpaid' : 'Pending'}</p>
     </div>)}
-    {!confirmation && <div className="flex flex-wrap gap-2">
+    {!confirmation && !saving && !needsRefresh && <div className="flex flex-wrap gap-2">
       {canPay && nextBill && <Button disabled={billingDay(nextBill.dueDate) > today} onClick={() => begin('pay')}>Mark bill {nextBill.number} paid</Button>}
       {role === 'admin' && paidCount > 0 && <Button variant="outline" onClick={() => begin('undo')}>Reverse latest payment</Button>}
     </div>}
+    {refreshing && <p role="status" className="text-sm text-muted-foreground">Refreshing billing details…</p>}
+    {needsRefresh && !refreshing && <Button variant="outline" onClick={() => { setError(''); void refreshSale(); }}>Refresh billing details</Button>}
     {confirmation && <div className="rounded border p-3 space-y-3">
       <p>{confirmation.action === 'pay' ? `Confirm bill ${confirmation.billNumber}/2 is paid for ${sale.mobile}?` : `Reverse the latest payment for ${sale.mobile}?`}</p>
       {confirmation.action === 'undo' && <Input aria-label="Reason for reversing payment" placeholder="Required reason" maxLength={500} value={confirmation.reason} disabled={saving} onChange={event => setConfirmation({ ...confirmation, reason: event.target.value })} />}

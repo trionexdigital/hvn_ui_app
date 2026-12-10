@@ -138,7 +138,7 @@ export function onSnapshot(selected: Query, next: Listener['next'], error: Liste
 type ReadRequest = { ref: Ref; resolve: (value: QueryDocumentSnapshot) => void; reject: (error: unknown) => void };
 let reads: ReadRequest[] = [];
 
-function getDoc(ref: Ref) {
+export function getDoc(ref: Ref) {
     return new Promise<QueryDocumentSnapshot>((resolve, reject) => {
         reads.push({ ref, resolve, reject });
         if (reads.length !== 1) return;

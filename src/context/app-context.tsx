@@ -52,7 +52,7 @@ import {
   recordsClient,
   type ActivityAudit,
 } from '@/lib/hvn-records';
-import { request } from '@/lib/api';
+import { ApiError, request } from '@/lib/api';
 import { errorEmitter } from '@/lib/data-error/error-emitter';
 import { DataPermissionError } from '@/lib/data-error/errors';
 import { calculateDigitalRoot, cn } from '@/lib/utils';
@@ -1384,13 +1384,6 @@ export function AppProvider({ children }: { children: ReactNode }) {
         title: 'Bulk Add Complete',
         description: toastDescription,
       });
-    }).catch(async (serverError) => {
-      const permissionError = new DataPermissionError({
-        path: 'numbers',
-        operation: 'create',
-        requestResourceData: { info: `Bulk add of ${validNumbers.length} numbers.` },
-      });
-      errorEmitter.emit('permission-error', permissionError);
     });
   };
 
@@ -2046,10 +2039,12 @@ export function AppProvider({ children }: { children: ReactNode }) {
 
 
   const bulkAddNumbers = async (records: any[]): Promise<BulkAddResult> => {
-    if (!db || !user) return { successCount: 0, updatedCount: 0, failedRecords: [] };
+    if (!db || !user) {
+      return { successCount: 0, updatedCount: 0, failedRecords: records.map(record => ({ record, reason: 'Sign in to import numbers.' })) };
+    }
 
     let currentSrNo = getNextSrNo(numbers);
-    const creations: Partial<NumberRecord>[] = [];
+    const creations: { source: any; number: Partial<NumberRecord> & { mobile: string } }[] = [];
     const failedRecords: { record: any, reason: string }[] = [];
 
     const processedMobiles = new Set<string>();
@@ -2097,11 +2092,6 @@ export function AppProvider({ children }: { children: ReactNode }) {
         failedRecords.push({ record, reason: 'Duplicate mobile number found within the import file.' });
         continue;
       }
-      if (isMobileNumberDuplicate(mobile)) {
-        failedRecords.push({ record, reason: 'Mobile number already exists in the system.' });
-        continue;
-      }
-
       const status = record.Status?.trim();
       if (!status || !['RTP', 'Non-RTP'].includes(status)) {
         failedRecords.push({ record, reason: 'Status is a required field. Must be "RTP" or "Non-RTP".' });
@@ -2257,43 +2247,42 @@ export function AppProvider({ children }: { children: ReactNode }) {
       const performedBy = user.displayName || user.email || 'User';
       const historyEvent = createLifecycleEvent('Created', `Number imported from CSV file.`, performedBy);
 
-      creations.push({ ...recordData, srNo: currentSrNo++, createdBy: user.uid, checkInDate: null, history: [historyEvent] });
+      creations.push({
+        source: record,
+        number: { ...recordData, mobile, srNo: currentSrNo++, createdBy: user.uid, checkInDate: null, history: [historyEvent] },
+      });
       processedMobiles.add(mobile);
     }
 
-    if (creations.length > 0) {
-      const batch = writeBatch(db);
-
-      creations.forEach((record, idx) => {
-        const newDocRef = doc(collection(db, 'numbers'));
-        const sanitized = sanitizeRecord(record);
-
-        // Debug: Log what's being saved
-        console.log(`[IMPORT SAVE] Record ${idx}:`, {
-          mobile: sanitized.mobile,
-          status: sanitized.status,
-          statusType: typeof sanitized.status,
-          rtpDate: sanitized.rtpDate ? 'SET' : 'NULL'
-        });
-
-        batch.set(newDocRef, sanitized);
-      });
-
-      await batch.commit().catch(async (serverError) => {
-        const permissionError = new DataPermissionError({
-          path: 'numbers',
-          operation: 'write',
-          requestResourceData: { info: `Bulk add of ${creations.length} records.` },
-        });
-        errorEmitter.emit('permission-error', permissionError);
-        // If the whole batch fails, move all processed records to failed
-        creations.forEach(cr => failedRecords.push({ record: cr, reason: "MySQL permission denied." }));
-        return { successCount: 0, updatedCount: 0, failedRecords };
-      });
+    let successCount = 0;
+    const collectionRef = collection(db, 'numbers');
+    const batchSize = 100;
+    for (let offset = 0; offset < creations.length; offset += batchSize) {
+      let remaining = creations.slice(offset, offset + batchSize);
+      while (remaining.length) {
+        const batch = writeBatch(db);
+        for (const { number } of remaining) batch.set(doc(collectionRef), sanitizeRecord(number));
+        try {
+          await batch.commit();
+          successCount += remaining.length;
+          break;
+        } catch (error) {
+          const duplicates = error instanceof ApiError ? new Set(error.duplicateMobiles) : new Set<string>();
+          const valid = remaining.filter(({ number }) => !duplicates.has(number.mobile));
+          if (valid.length === remaining.length) {
+            const reason = error instanceof ApiError ? error.message : 'The records could not be saved. Review the results and retry.';
+            remaining.forEach(({ source }) => failedRecords.push({ record: source, reason }));
+            break;
+          }
+          for (const { source, number } of remaining) {
+            if (duplicates.has(number.mobile)) failedRecords.push({ record: source, reason: 'Mobile number already exists in the system.' });
+          }
+          // The server rolled back the entire batch. Submit the remaining rows as a new operation.
+          remaining = valid;
+        }
+      }
     }
-
-    console.log(`[IMPORT SUMMARY] Total records processed: ${records.length}, Created: ${creations.length}, Failed: ${failedRecords.length}`);
-    return { successCount: creations.length, updatedCount: 0, failedRecords };
+    return { successCount, updatedCount: 0, failedRecords };
   };
 
   const deleteReminder = (id: string) => {

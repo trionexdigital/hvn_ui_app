@@ -1,5 +1,5 @@
 export class ApiError extends Error {
-    constructor(message: string, readonly status: number) { super(message); }
+    constructor(message: string, readonly status: number, readonly duplicateMobiles: string[] = []) { super(message); }
 }
 
 export function sessionExpired() {
@@ -18,7 +18,10 @@ export async function request<T = unknown>(path: string, body?: unknown): Promis
     const result = await response.json().catch(() => ({}));
     if (!response.ok) {
         if (response.status === 401 && path !== '/api/auth/login' && path !== '/api/auth/session') sessionExpired();
-        throw new ApiError(result.error || 'The operation could not be completed. Try again.', response.status);
+        const duplicates = Array.isArray(result.duplicateMobiles)
+            ? result.duplicateMobiles.filter((mobile: unknown) => typeof mobile === 'string' && /^\d{10}$/.test(mobile))
+            : [];
+        throw new ApiError(result.error || 'The operation could not be completed. Try again.', response.status, duplicates);
     }
     return result as T;
 }

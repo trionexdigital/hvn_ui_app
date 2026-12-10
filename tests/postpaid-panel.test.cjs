@@ -21,6 +21,7 @@ const { PostpaidBillingPanel } = load('../src/components/postpaid-billing-panel.
   '@/context/app-context': { useApp: () => ({ sales: [sale] }) },
   '@/context/auth-context': { useAuth: () => ({ user: { uid: 'employee' }, role, profile: { displayName: 'Employee' } }) },
   '@/lib/postpaid-billing': billing, '@/lib/postpaid-api': {}, '@/hooks/use-india-day': { useIndiaDay: () => '2026-11-09' },
+  '@/lib/api': load('../src/lib/api.ts'), '@/lib/hvn-records': {},
   './ui/button': { Button: component('button') }, './ui/input': { Input: component('input') }, './ui/badge': { Badge: component('span') }
 });
 const actor = { uid: 'employee', displayName: 'Employee', role: 'employee' };

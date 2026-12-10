@@ -315,7 +315,8 @@ export default function CocpPage() {
     <>
       <PageActions>
         <Button onClick={() => setIsBulkChangeDateModalOpen(true)} variant="outline">
-          <Calendar className="mr-2 h-4 w-4" />
+          <Calendar aria-hidden="true" className="h-4 w-4" />
+          Bulk Change COCP Dates
         </Button>
       </PageActions>
       <AdvancedSearch

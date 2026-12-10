@@ -1,7 +1,7 @@
 
 "use client";
 
-import React, { useState, useMemo, useEffect } from 'react';
+import React, { useState, useEffect } from 'react';
 import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogDescription, DialogFooter, DialogClose } from '@/components/ui/dialog';
 import { Button } from '@/components/ui/button';
 import { useApp } from '@/context/app-context';
@@ -13,6 +13,7 @@ import { Badge } from './ui/badge';
 import { Separator } from './ui/separator';
 import { NewNumberData } from '@/lib/data';
 import { useNavigation } from '@/context/navigation-context';
+import { ApiError } from '@/lib/api';
 
 type AddNumbersReviewModalProps = {
   isOpen: boolean;
@@ -33,6 +34,8 @@ export function AddNumbersReviewModal({ isOpen, onClose, formData }: AddNumbersR
 
   const [reviewResult, setReviewResult] = useState<ReviewResult>({ valid: [], invalid: [], duplicates: [], inputDuplicates: []});
   const [isSaving, setIsSaving] = useState(false);
+  const [serverDuplicates, setServerDuplicates] = useState<string[]>([]);
+  const [saveError, setSaveError] = useState('');
 
   useEffect(() => {
     if (isOpen && formData) {
@@ -53,7 +56,7 @@ export function AddNumbersReviewModal({ isOpen, onClose, formData }: AddNumbersR
       uniqueNumbers.forEach(mobile => {
         if (!/^\d{10}$/.test(mobile)) {
           invalid.push(mobile);
-        } else if (isMobileNumberDuplicate(mobile)) {
+        } else if (serverDuplicates.includes(mobile) || isMobileNumberDuplicate(mobile)) {
           duplicates.push(mobile);
         } else {
           valid.push(mobile);
@@ -62,22 +65,33 @@ export function AddNumbersReviewModal({ isOpen, onClose, formData }: AddNumbersR
 
       setReviewResult({ valid, invalid, duplicates, inputDuplicates: [...new Set(inputDuplicates)] });
     }
-  }, [isOpen, formData, isMobileNumberDuplicate]);
+  }, [isOpen, formData, isMobileNumberDuplicate, serverDuplicates]);
 
 
   const handleSave = async () => {
     if (!formData || reviewResult.valid.length === 0) return;
     setIsSaving(true);
-    
-    await addMultipleNumbers(formData, reviewResult.valid);
-    
-    setIsSaving(false);
-    handleClose();
-    navigate('/numbers');
+    setSaveError('');
+    try {
+      await addMultipleNumbers(formData, reviewResult.valid);
+      handleClose();
+      navigate('/numbers');
+    } catch (error) {
+      if (error instanceof ApiError && error.duplicateMobiles.length) {
+        setServerDuplicates(previous => [...previous, ...error.duplicateMobiles]);
+        setSaveError('Some numbers already exist. Review the remaining numbers before saving again.');
+      } else {
+        setSaveError(error instanceof ApiError ? error.message : 'Could not save the numbers. Please try again.');
+      }
+    } finally {
+      setIsSaving(false);
+    }
   };
   
   const handleClose = () => {
     setReviewResult({ valid: [], invalid: [], duplicates: [], inputDuplicates: [] });
+    setServerDuplicates([]);
+    setSaveError('');
     setIsSaving(false);
     onClose();
   }
@@ -104,6 +118,7 @@ export function AddNumbersReviewModal({ isOpen, onClose, formData }: AddNumbersR
             Please review the numbers below before saving. Only valid, non-duplicate numbers will be added to the inventory.
           </DialogDescription>
         </DialogHeader>
+        {saveError && <p role="alert" className="text-sm text-destructive">{saveError}</p>}
         
         <div className="py-4 space-y-4">
             <div className="space-y-3">

@@ -80,11 +80,12 @@ export function NavigationProvider({ children }: { children: ReactNode }) {
 
 
   const navigate = useCallback((href: string, options?: { replace?: boolean }) => {
-    if (href === pathname) {
+    const current = window.location;
+    if (href === current.pathname + current.search + current.hash) {
       setIsNavigating(false);
       return;
     }
-    setIsNavigating(true);
+    setIsNavigating(new URL(href, current.href).pathname !== pathname);
 
     if (options?.replace) {
       router.replace(href);
