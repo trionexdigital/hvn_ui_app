@@ -2,7 +2,8 @@
 
 "use client";
 
-import { useState, useMemo, useEffect } from 'react';
+import { Suspense, useState, useMemo, useEffect } from 'react';
+import { usePathname, useSearchParams } from 'next/navigation';
 import { useApp } from '@/context/app-context';
 import type { NumberRecord } from '@/lib/data';
 import { PageActions } from '@/components/page-actions';
@@ -19,7 +20,7 @@ import { Pagination } from '@/components/pagination';
 import { Checkbox } from '@/components/ui/checkbox';
 import { AssignNumbersModal } from '@/components/assign-numbers-modal';
 import { SellNumberModal } from '@/components/sell-number-modal';
-import { TableSpinner } from '@/components/ui/spinner';
+import { Spinner, TableSpinner } from '@/components/ui/spinner';
 import { useAuth } from '@/context/auth-context';
 import { Timestamp } from '@/lib/record-date';
 import { useToast } from '@/hooks/use-toast';
@@ -41,6 +42,7 @@ import { BulkUpdateSalePriceModal } from '@/components/bulk-update-sale-price-mo
 import { BulkOwnershipModal } from '@/components/bulk-ownership-modal';
 
 type SortableColumn = keyof NumberRecord | 'id' | 'twoDigitSum';
+type StatusFilter = NumberRecord['status'] | 'all';
 
 const initialAdvancedSearchState: AdvancedSearchState = {
   startWith: '',
@@ -59,12 +61,44 @@ const initialAdvancedSearchState: AdvancedSearchState = {
 
 
 export default function AllNumbersPage() {
+  return (
+    <Suspense fallback={<Spinner />}>
+      <InventoryRoute />
+    </Suspense>
+  );
+}
+
+function InventoryRoute() {
+  const pathname = usePathname();
+  const status = useSearchParams().get('status');
+  const requestedStatus = pathname === '/numbers' && (status === 'all' || status === 'RTP' || status === 'Non-RTP')
+    ? status
+    : null;
+  const [view, setView] = useState<{ requestedStatus: StatusFilter | null; initialStatus: StatusFilter; revision: number }>({
+    requestedStatus,
+    initialStatus: requestedStatus ?? 'all',
+    revision: 0,
+  });
+
+  if (view.requestedStatus !== requestedStatus) {
+    // Start with just the requested filter, even when the inventory tab is already open.
+    setView({
+      requestedStatus,
+      initialStatus: requestedStatus ?? view.initialStatus,
+      revision: requestedStatus ? view.revision + 1 : view.revision,
+    });
+  }
+
+  return <Inventory key={view.revision} initialStatus={view.initialStatus} />;
+}
+
+function Inventory({ initialStatus }: { initialStatus: StatusFilter }) {
   const { numbers, loading, isMobileNumberDuplicate, deleteNumbers, markAsPreBooked, recentlyAutoRtpIds } = useApp();
   const { role } = useAuth();
   const { navigate } = useNavigation();
   const { toast } = useToast();
   const [searchTerm, setSearchTerm] = useState('');
-  const [statusFilter, setStatusFilter] = useState('all');
+  const [statusFilter, setStatusFilter] = useState<string>(initialStatus);
   const [typeFilter, setTypeFilter] = useState('all');
   const [selectedNumber, setSelectedNumber] = useState<NumberRecord | null>(null);
   const [isRtpModalOpen, setIsRtpModalOpen] = useState(false);

@@ -5,8 +5,9 @@ import { useState } from 'react';
 import { useApp } from '@/context/app-context';
 import { useAuth } from '@/context/auth-context';
 import { Alert, AlertDescription, AlertTitle } from '@/components/ui/alert';
-import { AlertCircle, ArrowLeft, Trash, User as UserIcon, Send, Edit } from 'lucide-react';
+import { AlertCircle, ArrowLeft, Trash, UserPlus, Send, Edit } from 'lucide-react';
 import Link from 'next/link';
+import { usePathname } from 'next/navigation';
 import { Button } from '@/components/ui/button';
 import { Card, CardContent, CardDescription, CardHeader, CardTitle, CardFooter } from '@/components/ui/card';
 import { Avatar, AvatarFallback } from '@/components/ui/avatar';
@@ -14,13 +15,16 @@ import { Badge } from '@/components/ui/badge';
 import { AlertDialog, AlertDialogAction, AlertDialogCancel, AlertDialogContent, AlertDialogDescription, AlertDialogFooter, AlertDialogHeader, AlertDialogTitle } from '@/components/ui/alert-dialog';
 import { useNavigation } from '@/context/navigation-context';
 import type { User } from '@/lib/data';
+import { CreateUserDialog } from '@/components/create-user-dialog';
 import { EditUserModal } from '@/components/edit-user-modal';
+import { PageActions } from '@/components/page-actions';
 
 export default function ManageUsersPage() {
   const { users: allUsers, deleteUser, loading } = useApp();
   const { user: currentUser, role: adminRole } = useAuth();
   const [userToDelete, setUserToDelete] = useState<User | null>(null);
   const { navigate } = useNavigation();
+  const pathname = usePathname();
   const [isEditModalOpen, setIsEditModalOpen] = useState(false);
   const [userToEdit, setUserToEdit] = useState<User | null>(null);
 
@@ -56,6 +60,16 @@ export default function ManageUsersPage() {
 
   return (
     <>
+      <PageActions>
+        {pathname === '/users' && (
+          <CreateUserDialog>
+            <Button>
+              <UserPlus aria-hidden="true" className="h-4 w-4" />
+              Create User
+            </Button>
+          </CreateUserDialog>
+        )}
+      </PageActions>
       <div className="grid gap-3 sm:grid-cols-2 xl:grid-cols-3">
         {allUsers.map((user) => (
           <Card key={user.id}>

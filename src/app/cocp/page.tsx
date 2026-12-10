@@ -3,7 +3,6 @@
 
 import { useState, useMemo } from 'react';
 import { useApp } from '@/context/app-context';
-import { PageActions } from '@/components/page-actions';
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@/components/ui/table';
 import { Pagination } from '@/components/pagination';
 import { format, isPast, isToday } from 'date-fns';
@@ -313,51 +312,55 @@ export default function CocpPage() {
 
   return (
     <>
-      <PageActions>
-        <Button onClick={() => setIsBulkChangeDateModalOpen(true)} variant="outline">
-          <Calendar aria-hidden="true" className="h-4 w-4" />
-          Bulk Change COCP Dates
-        </Button>
-      </PageActions>
-      <AdvancedSearch
-        onSearchChange={setAdvancedSearch}
-        initialState={initialAdvancedSearchState}
-        onClear={() => setAdvancedSearch(initialAdvancedSearchState)}
-      />
-      <div className="mb-3 flex flex-wrap items-center justify-between gap-2">
-        <div className="flex min-w-0 flex-wrap items-center gap-2">
-          <Input
-            placeholder="Search by mobile number..."
-            value={searchTerm}
-            onChange={(e) => {
-              setSearchTerm(e.target.value);
-              setCurrentPage(1);
-            }}
-            className="max-w-full sm:max-w-xs"
-          />
-          <Select value={String(itemsPerPage)} onValueChange={handleItemsPerPageChange}>
-            <SelectTrigger className="w-[120px]">
-              <SelectValue placeholder="Items per page" />
-            </SelectTrigger>
-            <SelectContent>
-              {ITEMS_PER_PAGE_OPTIONS.map(val => (
-                <SelectItem key={val} value={String(val)}>{val} / page</SelectItem>
-              ))}
-            </SelectContent>
-          </Select>
-          {selectedRows.length > 0 && (
-            <div className="flex items-center gap-2 flex-wrap">
-              <Button variant="outline" onClick={handleExportSelected} disabled={loading || selectedRows.length === 0}>
-                <Download className="mr-2 h-4 w-4" />
-                Export Selected ({selectedRows.length})
-              </Button>
-              <Button variant="outline" onClick={() => setIsBulkEditModalOpen(true)}>
-                <Edit className="mr-2 h-4 w-4" />
-                Edit Custody Dates ({selectedRows.length})
-              </Button>
-            </div>
-          )}
-        </div>
+      <div className="mb-3 space-y-2">
+        <AdvancedSearch
+          onSearchChange={setAdvancedSearch}
+          initialState={initialAdvancedSearchState}
+          onClear={() => setAdvancedSearch(initialAdvancedSearchState)}
+        >
+          <div className="col-span-2 flex min-w-0 items-center gap-2 sm:contents">
+            <Input
+              aria-label="Search by mobile number"
+              placeholder="Search by mobile number..."
+              value={searchTerm}
+              onChange={(e) => {
+                setSearchTerm(e.target.value);
+                setCurrentPage(1);
+              }}
+              className="min-w-0 flex-1 sm:max-w-xs sm:flex-[1_1_12rem]"
+            />
+            <Select value={String(itemsPerPage)} onValueChange={handleItemsPerPageChange}>
+              <SelectTrigger aria-label="Items per page" className="w-24 shrink-0 sm:w-28">
+                <SelectValue placeholder="Items per page" />
+              </SelectTrigger>
+              <SelectContent>
+                {ITEMS_PER_PAGE_OPTIONS.map(val => (
+                  <SelectItem key={val} value={String(val)}>{val} / page</SelectItem>
+                ))}
+              </SelectContent>
+            </Select>
+          </div>
+          <Button
+            onClick={() => setIsBulkChangeDateModalOpen(true)}
+            variant="outline"
+            className="h-10 min-w-0 whitespace-normal px-2 text-xs sm:px-3 sm:text-sm md:h-9"
+          >
+            <Calendar aria-hidden="true" className="h-4 w-4" />
+            Bulk Change COCP Dates
+          </Button>
+        </AdvancedSearch>
+        {selectedRows.length > 0 && (
+          <div className="flex flex-wrap items-center gap-2">
+            <Button variant="outline" onClick={handleExportSelected} disabled={loading || selectedRows.length === 0}>
+              <Download className="h-4 w-4" />
+              Export Selected ({selectedRows.length})
+            </Button>
+            <Button variant="outline" onClick={() => setIsBulkEditModalOpen(true)}>
+              <Edit className="h-4 w-4" />
+              Edit Custody Dates ({selectedRows.length})
+            </Button>
+          </div>
+        )}
       </div>
       <div className="overflow-hidden rounded-lg border bg-card">
         <Table>
