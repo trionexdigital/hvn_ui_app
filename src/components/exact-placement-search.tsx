@@ -3,7 +3,6 @@
 import { useRef } from 'react';
 import { Input } from '@/components/ui/input';
 import { Button } from '@/components/ui/button';
-import { Label } from '@/components/ui/label';
 import { Search, X } from 'lucide-react';
 
 const LEN = 10;
@@ -68,17 +67,17 @@ export function ExactPlacementSearch({ value, onChange, onSearch }: Props) {
   };
 
   return (
-    <div className="mb-3 rounded-lg border bg-card p-3 shadow-sm">
-      <div className="mb-2 flex items-center justify-between gap-2">
-        <Label className="text-sm font-medium leading-snug">
-          Fill digits at exact placement where you want, and leave the other boxes empty
-        </Label>
-        <Button type="button" variant="secondary" size="sm" onClick={() => onChange('')} disabled={!value}>
-          <X className="h-3.5 w-3.5" /> Clear All
-        </Button>
+    <div
+      role="group"
+      aria-label="Exact digit placement search"
+      className="mb-3 flex min-w-0 flex-wrap items-center gap-x-3 gap-y-1.5 rounded-lg border bg-card px-2.5 py-2 sm:px-3"
+    >
+      <div className="flex min-w-0 basis-full flex-wrap items-baseline gap-x-2 lg:basis-auto lg:flex-col">
+        <span className="text-sm font-medium leading-tight">Exact digit placement</span>
+        <span className="text-xs text-muted-foreground">Leave other boxes blank.</span>
       </div>
-      <div className="flex flex-wrap items-center gap-2">
-        <div className="grid w-full min-w-0 max-w-[25rem] grid-cols-10 gap-1 sm:gap-1.5">
+      <div className="flex w-full min-w-0 flex-wrap items-center gap-2 lg:w-auto lg:flex-1">
+        <div className="grid w-full min-w-0 max-w-[21rem] grid-cols-10 gap-1 sm:flex-[1_1_18rem]">
           {boxes.map((b, i) => (
             <Input
               key={i}
@@ -90,13 +89,18 @@ export function ExactPlacementSearch({ value, onChange, onSearch }: Props) {
               onChange={(e) => setBox(i, e.target.value)}
               onKeyDown={(e) => onKeyDown(i, e)}
               onPaste={(e) => onPaste(i, e)}
-              className="h-9 px-0 text-center text-base font-semibold tabular-nums focus-visible:ring-offset-0"
+              className="h-9 px-0 py-0 text-center text-base font-semibold tabular-nums focus-visible:ring-offset-0 md:h-8 md:text-sm"
             />
           ))}
         </div>
-        <Button type="button" onClick={() => onSearch?.()}>
-          <Search className="h-4 w-4" /> Search
-        </Button>
+        <div className="ml-auto flex shrink-0 items-center gap-1 sm:ml-0">
+          <Button type="button" size="sm" onClick={() => onSearch?.()}>
+            <Search aria-hidden="true" /> Search
+          </Button>
+          <Button type="button" variant="ghost" size="sm" onClick={() => onChange('')} disabled={!value}>
+            <X aria-hidden="true" /> Clear All
+          </Button>
+        </div>
       </div>
     </div>
   );
